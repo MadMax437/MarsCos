@@ -1,0 +1,15 @@
+# ROS Catkin build artifacts
+build/
+devel/
+install/
+logs/
+.catkin_workspace
+
+# Catkin auto-generated top-level symlink
+src/CMakeLists.txt
+
+# Editor / OS files
+.vscode/
+__pycache__/
+*.pyc
+.DS_Store
