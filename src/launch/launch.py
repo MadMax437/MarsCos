@@ -7,6 +7,7 @@ import time
 # Add all your (package_name, xml_filename) pairs here
 LAUNCH_FILES = [
     ("rover_pkg", "rover.launch"),
+    ("dev_computer", "dev.launch"),
     # ("other_pkg", "navigation.launch"),
 ]
 
