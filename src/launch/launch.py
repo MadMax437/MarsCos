@@ -9,6 +9,9 @@ import webbrowser
 LAUNCH_FILES = [
     ("rover_pkg", "rover.launch"),
     ("dev_computer", "dev.launch"),
+    ("rasberry", "rasberry.launch"),
+    ("esp", "esp.launch"),
+    ("sensors", "sensors.launch"),
     "/home/max/Projects/src/movement/move_base.launch",
 ]
 

@@ -1,0 +1,3 @@
+<launch>
+  <node pkg="rasberry" type="rasberry" name="rasberry" output="screen" />
+</launch>

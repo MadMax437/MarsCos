@@ -1,0 +1,6 @@
+<launch>
+  <node pkg="sensors" type="sensors_drivers" name="sensors_drivers" output="screen" />
+  <node pkg="sensors" type="sensors_encoders" name="sensors_encoders" output="screen" />
+  <node pkg="sensors" type="sensors_imu" name="sensors_imu" output="screen" />
+  <node pkg="sensors" type="sensors_lidar" name="sensors_lidar" output="screen" />
+</launch>
