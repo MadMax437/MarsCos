@@ -12,6 +12,7 @@ LAUNCH_FILES = [
     ("rasberry", "rasberry.launch"),
     ("esp", "esp.launch"),
     ("sensors", "sensors.launch"),
+    ("spectrometer", "spectrometer.launch"),
     "/home/max/Projects/src/movement/move_base.launch",
 ]
 

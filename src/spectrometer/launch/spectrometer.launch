@@ -1,0 +1,3 @@
+<launch>
+  <node pkg="spectrometer" type="spectrometer_publisher" name="spectrometer_publisher" output="screen" />
+</launch>
