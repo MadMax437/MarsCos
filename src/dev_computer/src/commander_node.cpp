@@ -8,8 +8,7 @@ void callback(const std_msgs::String::ConstPtr &msg) {
 int main(int argc, char **argv) {
   ros::init(argc, argv, "dev_computer_node");
   ros::NodeHandle nh;
-  ros::Subscriber sub =
-      nh.subscribe("/dev_computer/rover_status", 10, callback);
+  ros::Subscriber sub = nh.subscribe("rasberry_node", 10, callback);
   ros::spin();
   return 0;
 }

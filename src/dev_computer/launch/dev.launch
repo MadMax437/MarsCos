@@ -4,5 +4,10 @@
           name="dev_computer_node" 
           output="screen"
           launch-prefix="kitty --hold -e" />
+
+    <node pkg="dev_computer" 
+          type="pseudo_node" 
+          name="pseudo_node" 
+          output="screen" />
 </launch>
 
