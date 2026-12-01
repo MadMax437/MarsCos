@@ -40,7 +40,7 @@ int main(int argc, char **argv) {
   double x = 0.0;
   double y = 0.0;
   double th = 0.0;
-  `` ros::Time current_time = ros::Time::now();
+   ros::Time current_time = ros::Time::now();
   ros::Time last_time = ros::Time::now();
 
   ros::Rate r(20.0); // 20 Hz update rate for move_base
