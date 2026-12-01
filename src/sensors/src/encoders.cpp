@@ -5,20 +5,16 @@
 #include <std_msgs/String.h>
 #include <tf/transform_broadcaster.h>
 
-// --- Physical Rover Constants (Measure & adjust for your rover!) ---
 const double WHEEL_RADIUS = 0.05; // 5 cm wheel radius (meters)
 const double TRACK_WIDTH =
     0.30; // 30 cm distance between left & right wheels (meters)
 const double TICKS_PER_REV = 600.0; // Encoder pulses per full wheel revolution
 const double METERS_PER_TICK = (2.0 * M_PI * WHEEL_RADIUS) / TICKS_PER_REV;
 
-// --- Encoder Tracking Variables ---
 long left_ticks = 0, right_ticks = 0;
 long prev_left_ticks = 0, prev_right_ticks = 0;
 bool first_reading = true;
 
-// Callback reads cumulative ticks from your "sensors_encoders" topic (format:
-// "left,right")
 void encoderCallback(const std_msgs::String::ConstPtr &msg) {
   long l = 0, r = 0;
   if (std::sscanf(msg->data.c_str(), "%ld,%ld", &l, &r) == 2) {
@@ -44,8 +40,7 @@ int main(int argc, char **argv) {
   double x = 0.0;
   double y = 0.0;
   double th = 0.0;
-
-  ros::Time current_time = ros::Time::now();
+  `` ros::Time current_time = ros::Time::now();
   ros::Time last_time = ros::Time::now();
 
   ros::Rate r(20.0); // 20 Hz update rate for move_base
