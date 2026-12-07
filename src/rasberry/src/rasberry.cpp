@@ -27,7 +27,7 @@ int main(int argc, char **argv) {
   };
 
   ros::Subscriber esp_sub =
-      nh.subscribe<std_msgs::String>("esp_node", 10, sensor_callback);
+      nh.subscribe<std_msgs::String>("esp", 10, sensor_callback);
   ros::Subscriber lidar_sub =
       nh.subscribe<std_msgs::String>("sensors_lidar", 10, sensor_callback);
 

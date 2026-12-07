@@ -1,31 +1,41 @@
 #include <ros/ros.h>
+#include <sstream>
 #include <std_msgs/String.h>
+
+void encodersCallback(const std_msgs::String::ConstPtr &msg) {
+  ROS_INFO("%s", msg->data.c_str());
+}
+void imuCallback(const std_msgs::String::ConstPtr &msg) {
+  ROS_INFO("%s", msg->data.c_str());
+}
 
 int main(int argc, char **argv) {
   ros::init(argc, argv, "esp");
-  ros::NodeHandle nh;
-
-  auto dev_pub = nh.advertise<std_msgs::String>("esp_node", 10);
-
-  auto motor_pub = nh.advertise<std_msgs::String>("to_motor", 10);
-
-  auto sensor_callback = [&](const std_msgs::String::ConstPtr &msg) {
-    ROS_INFO("esp -> Rasberry: '%s'", msg->data.c_str());
-    dev_pub.publish(*msg);
-  };
-
-  auto cmd_callback = [&](const std_msgs::String::ConstPtr &msg) {
-    ROS_INFO("esp -> motor: '%s'", msg->data.c_str());
-    motor_pub.publish(*msg);
-  };
-
+  ros::NodeHandle n;
   ros::Subscriber encoders_sub =
-      nh.subscribe<std_msgs::String>("sensors_encoders", 10, sensor_callback);
-  ros::Subscriber imu_sub =
-      nh.subscribe<std_msgs::String>("sensors_imu", 10, sensor_callback);
+      n.subscribe("encoders", 1000, encodersCallback);
+  ros::Subscriber imu_sub = n.subscribe("imu", 1000, imuCallback);
 
-  ros::Subscriber motor_sub =
-      nh.subscribe<std_msgs::String>("to_esp", 10, cmd_callback);
+  ros::Publisher esp_motors_pub =
+      n.advertise<std_msgs::String>("esp_motors", 1000);
+  ros::Rate loop_rate(10);
+
+  int count = 0;
+  while (ros::ok()) {
+    std_msgs::String msg;
+
+    std::stringstream ss;
+    ss << "drivers ready" << count;
+    msg.data = ss.str();
+
+    ROS_INFO("%s", msg.data.c_str());
+
+    esp_motors_pub.publish(msg);
+
+    ros::spinOnce();
+    loop_rate.sleep();
+    ++count;
+  }
 
   ros::spin();
   return 0;
