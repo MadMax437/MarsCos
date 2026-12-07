@@ -1,4 +1,0 @@
-<launch>
-  <node pkg="rover_pkg" type="rover_subscriber" name="rover_subscriber" output="screen" />
-  <node pkg="rover_pkg" type="rover_publisher" name="rover_publisher" output="screen" />
-</launch>

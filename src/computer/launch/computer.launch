@@ -1,0 +1,5 @@
+<launch>
+    <!-- Launches the OpenGL / Dear ImGui teleoperation GUI -->
+    <node pkg="computer" type="computer_node" name="computer_node" output="screen" required="true" />
+</launch>
+
