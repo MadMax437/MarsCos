@@ -1,5 +1,4 @@
 <launch>
-    <!-- Launches your compiled C++ serial bridge node -->
     <node pkg="rasberry" type="esp_node" name="esp32_bridge_node" output="screen" />
 </launch>
 

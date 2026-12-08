@@ -1,0 +1,4 @@
+<launch>
+  <node pkg="lidar_mapper" type="lidar_mapper_node" name="lidar_mapper" output="screen" />
+</launch>
+
