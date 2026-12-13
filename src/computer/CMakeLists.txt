@@ -1,26 +1,40 @@
-cmake_minimum_required(VERSION 3.0.2)
+cmake_minimum_required(VERSION 3.16)
 project(computer)
 
-find_package(catkin REQUIRED COMPONENTS roscpp geometry_msgs)
+add_compile_options(-std=c++14)
 
+find_package(catkin REQUIRED COMPONENTS roscpp rospy geometry_msgs sensor_msgs
+                                        cv_bridge image_transport)
+
+find_package(OpenCV REQUIRED)
 find_package(OpenGL REQUIRED)
 find_package(glfw3 REQUIRED)
 
-catkin_package()
+catkin_package(
+  CATKIN_DEPENDS
+  roscpp
+  rospy
+  geometry_msgs
+  sensor_msgs
+  cv_bridge
+  image_transport)
 
-set(IMGUI_DIR ${CMAKE_CURRENT_SOURCE_DIR}/include/imgui)
+include_directories(include include/imgui ${catkin_INCLUDE_DIRS}
+                    ${OpenCV_INCLUDE_DIRS})
 
-include_directories(${catkin_INCLUDE_DIRS} ${IMGUI_DIR})
+set(IMGUI_SOURCES
+    include/imgui/imgui.cpp
+    include/imgui/imgui_demo.cpp
+    include/imgui/imgui_draw.cpp
+    include/imgui/imgui_tables.cpp
+    include/imgui/imgui_widgets.cpp
+    include/imgui/imgui_impl_glfw.cpp
+    include/imgui/imgui_impl_opengl3.cpp)
 
-add_executable(
-  computer_node
-  src/computer_node.cpp
-  ${IMGUI_DIR}/imgui.cpp
-  ${IMGUI_DIR}/imgui_draw.cpp
-  ${IMGUI_DIR}/imgui_tables.cpp
-  ${IMGUI_DIR}/imgui_widgets.cpp
-  ${IMGUI_DIR}/imgui_impl_glfw.cpp
-  ${IMGUI_DIR}/imgui_impl_opengl3.cpp)
+add_executable(computer_node src/computer_node.cpp ${IMGUI_SOURCES})
 
-target_link_libraries(computer_node ${catkin_LIBRARIES} glfw OpenGL::GL
-                      ${CMAKE_DL_LIBS})
+target_link_libraries(computer_node ${catkin_LIBRARIES} ${OpenCV_LIBRARIES}
+                      OpenGL::GL glfw dl)
+
+catkin_install_python(PROGRAMS src/spec_analysis.py DESTINATION
+                      ${CATKIN_PACKAGE_BIN_DESTINATION})

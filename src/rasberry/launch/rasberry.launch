@@ -1,4 +1,6 @@
 <launch>
     <node pkg="rasberry" type="esp_node" name="esp32_bridge_node" output="screen" />
+    <node pkg="rasberry" type="camera_node" name="camera_node" output="screen" />
+    <snode pkg="rasberry" type="spec_node" name="spec_node" output="screen" />
 </launch>
 

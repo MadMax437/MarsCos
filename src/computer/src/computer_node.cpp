@@ -1,14 +1,87 @@
+#include <cv_bridge/cv_bridge.h>
 #include <geometry_msgs/Twist.h>
+#include <image_transport/image_transport.h>
 #include <ros/ros.h>
+#include <sensor_msgs/image_encodings.h>
 
 #include "../include/imgui/imgui.h"
 #include "../include/imgui/imgui_impl_glfw.h"
 #include "../include/imgui/imgui_impl_opengl3.h"
 #include <GLFW/glfw3.h>
 
+#include <string>
+
+// Helper struct to receive a ROS image topic and bind it to an OpenGL texture
+struct CameraFeed {
+  image_transport::Subscriber sub;
+  GLuint texture_id = 0;
+  int width = 0;
+  int height = 0;
+  cv::Mat latest_frame;
+  bool new_frame = false;
+
+  void init(image_transport::ImageTransport &it, const std::string &topic) {
+    glGenTextures(1, &texture_id);
+    glBindTexture(GL_TEXTURE_2D, texture_id);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glBindTexture(GL_TEXTURE_2D, 0);
+
+    sub = it.subscribe(topic, 1, &CameraFeed::callback, this);
+  }
+
+  void callback(const sensor_msgs::ImageConstPtr &msg) {
+    try {
+      cv_bridge::CvImageConstPtr cv_ptr =
+          cv_bridge::toCvShare(msg, sensor_msgs::image_encodings::RGB8);
+      latest_frame = cv_ptr->image.clone();
+      new_frame = true;
+    } catch (cv_bridge::Exception &e) {
+      ROS_ERROR("cv_bridge exception: %s", e.what());
+    }
+  }
+
+  void draw() {
+    if (new_frame && !latest_frame.empty()) {
+      width = latest_frame.cols;
+      height = latest_frame.rows;
+
+      glBindTexture(GL_TEXTURE_2D, texture_id);
+      glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+      glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, width, height, 0, GL_RGB,
+                   GL_UNSIGNED_BYTE, latest_frame.data);
+      glBindTexture(GL_TEXTURE_2D, 0);
+      new_frame = false;
+    }
+
+    if (width > 0 && height > 0) {
+      // Scale image to fit inside the ImGui window while keeping aspect ratio
+      ImVec2 avail = ImGui::GetContentRegionAvail();
+      float aspect = (float)width / (float)height;
+      float draw_w = avail.x;
+      float draw_h = draw_w / aspect;
+      if (draw_h > avail.y && avail.y > 0) {
+        draw_h = avail.y;
+        draw_w = draw_h * aspect;
+      }
+      ImGui::Image((ImTextureID)(intptr_t)texture_id, ImVec2(draw_w, draw_h));
+    } else {
+      ImGui::Text("Waiting for frames on %s...", sub.getTopic().c_str());
+    }
+  }
+
+  void cleanup() {
+    if (texture_id != 0) {
+      glDeleteTextures(1, &texture_id);
+      texture_id = 0;
+    }
+  }
+};
+
 int main(int argc, char **argv) {
   ros::init(argc, argv, "computer_node");
   ros::NodeHandle nh;
+  image_transport::ImageTransport it(nh);
   ros::Publisher cmd_pub = nh.advertise<geometry_msgs::Twist>("/cmd_vel", 10);
 
   if (!glfwInit()) {
@@ -20,7 +93,7 @@ int main(int argc, char **argv) {
   glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
 
   GLFWwindow *window =
-      glfwCreateWindow(900, 600, "Rocker-Bogie Control", NULL, NULL);
+      glfwCreateWindow(1280, 720, "Rocker-Bogie Control", NULL, NULL);
   if (!window) {
     ROS_ERROR("Failed to create GLFW window!");
     glfwTerminate();
@@ -35,73 +108,109 @@ int main(int argc, char **argv) {
   ImGui_ImplGlfw_InitForOpenGL(window, true);
   ImGui_ImplOpenGL3_Init("#version 330");
 
+  // Initialize camera feeds & Python spectrometer graph feed
+  CameraFeed main_cam;
+  main_cam.init(it, "/camera/image_raw");
+
+  CameraFeed spec_cam;
+  spec_cam.init(it, "/spectrometer/image_raw");
+
+  CameraFeed spec_graph;
+  spec_graph.init(it, "/spectrometer/graph");
+
   float maxSpeed = 0.8f;
   float mouseSens = 0.02f;
   bool mouseSteering = false;
   bool mKeyWasDown = false;
   double lastMouseX = 0.0;
+  bool isLatched = false;
+  bool wasPressed = false;
 
   while (!glfwWindowShouldClose(window) && ros::ok()) {
     glfwPollEvents();
+    ros::spinOnce(); // Process incoming ROS image callbacks
 
-    bool mKeyDown = (glfwGetKey(window, GLFW_KEY_M) == GLFW_PRESS);
-    if (mKeyDown && !mKeyWasDown) {
-      mouseSteering = !mouseSteering;
-      glfwSetInputMode(window, GLFW_CURSOR,
-                       mouseSteering ? GLFW_CURSOR_DISABLED
-                                     : GLFW_CURSOR_NORMAL);
-      glfwGetCursorPos(window, &lastMouseX, nullptr);
-    }
-    mKeyWasDown = mKeyDown;
-
-    if (glfwGetKey(window, GLFW_KEY_ESCAPE) == GLFW_PRESS && mouseSteering) {
-      mouseSteering = false;
-      glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_NORMAL);
-    }
-
-    float linear = 0.0f;
-    float angular = 0.0f;
-
-    if (glfwGetKey(window, GLFW_KEY_W) == GLFW_PRESS)
-      linear += maxSpeed;
-    if (glfwGetKey(window, GLFW_KEY_S) == GLFW_PRESS)
-      linear -= maxSpeed;
-    if (glfwGetKey(window, GLFW_KEY_A) == GLFW_PRESS)
-      angular += 1.0f; // ROS +angular.z = Left
-    if (glfwGetKey(window, GLFW_KEY_D) == GLFW_PRESS)
-      angular -= 1.0f; // ROS -angular.z = Right
-
-    if (mouseSteering) {
-      double curMouseX = 0.0;
-      glfwGetCursorPos(window, &curMouseX, nullptr);
-      double deltaX = curMouseX - lastMouseX;
-      lastMouseX = curMouseX;
-
-      angular -= (float)(deltaX * mouseSens);
-    }
-
-    if (glfwGetKey(window, GLFW_KEY_SPACE) == GLFW_PRESS) {
-      linear = 0.0f;
-      angular = 0.0f;
-    }
-
-    if (linear > 1.0f)
-      linear = 1.0f;
-    if (linear < -1.0f)
-      linear = -1.0f;
-    if (angular > 1.0f)
-      angular = 1.0f;
-    if (angular < -1.0f)
-      angular = -1.0f;
-
+    // Start ONE ImGui frame for the whole loop iteration
     ImGui_ImplOpenGL3_NewFrame();
     ImGui_ImplGlfw_NewFrame();
     ImGui::NewFrame();
 
+    float linear = 0.0f;
+    float angular = 0.0f;
+
+    bool CPressed = (glfwGetKey(window, GLFW_KEY_C) == GLFW_PRESS);
+    if (CPressed && !wasPressed) {
+      isLatched = !isLatched;
+
+      // Unlock cursor if leaving manual control while mouse steering is active
+      if (!isLatched && mouseSteering) {
+        mouseSteering = false;
+        glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_NORMAL);
+      }
+    }
+    wasPressed = CPressed;
+
+    if (isLatched) {
+      bool mKeyDown = (glfwGetKey(window, GLFW_KEY_M) == GLFW_PRESS);
+      if (mKeyDown && !mKeyWasDown) {
+        mouseSteering = !mouseSteering;
+        glfwSetInputMode(window, GLFW_CURSOR,
+                         mouseSteering ? GLFW_CURSOR_DISABLED
+                                       : GLFW_CURSOR_NORMAL);
+        glfwGetCursorPos(window, &lastMouseX, nullptr);
+      }
+      mKeyWasDown = mKeyDown;
+
+      if (glfwGetKey(window, GLFW_KEY_ESCAPE) == GLFW_PRESS && mouseSteering) {
+        mouseSteering = false;
+        glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_NORMAL);
+      }
+
+      if (glfwGetKey(window, GLFW_KEY_W) == GLFW_PRESS)
+        linear += maxSpeed;
+      if (glfwGetKey(window, GLFW_KEY_S) == GLFW_PRESS)
+        linear -= maxSpeed;
+      if (glfwGetKey(window, GLFW_KEY_A) == GLFW_PRESS)
+        angular += 1.0f; // ROS +angular.z = Left
+      if (glfwGetKey(window, GLFW_KEY_D) == GLFW_PRESS)
+        angular -= 1.0f; // ROS -angular.z = Right
+
+      if (mouseSteering) {
+        double curMouseX = 0.0;
+        glfwGetCursorPos(window, &curMouseX, nullptr);
+        double deltaX = curMouseX - lastMouseX;
+        lastMouseX = curMouseX;
+
+        angular -= (float)(deltaX * mouseSens);
+      }
+
+      if (glfwGetKey(window, GLFW_KEY_SPACE) == GLFW_PRESS) {
+        linear = 0.0f;
+        angular = 0.0f;
+      }
+
+      if (linear > 1.0f)
+        linear = 1.0f;
+      if (linear < -1.0f)
+        linear = -1.0f;
+      if (angular > 1.0f)
+        angular = 1.0f;
+      if (angular < -1.0f)
+        angular = -1.0f;
+    } else {
+      // Draw Auto Nav window only when not in manual control
+      ImGui::Begin("Pre planned navigation");
+
+      ImGui::End();
+    }
+
+    // --- Telemetry & Control Window ---
     ImGui::SetNextWindowPos(ImVec2(30, 30), ImGuiCond_FirstUseEver);
     ImGui::SetNextWindowSize(ImVec2(420, 340), ImGuiCond_FirstUseEver);
     ImGui::Begin("Rocker-Bogie Telemetry & Control");
 
+    ImGui::Text("Mode (Press C): %s",
+                isLatched ? "MANUAL CONTROL" : "PRE PLANNED NAVIGATION");
     ImGui::Text("Controls: W/S = Drive | A/D = Steer | M = Toggle Mouse Lock");
     ImGui::Separator();
 
@@ -129,34 +238,58 @@ int main(int argc, char **argv) {
     if (ImGui::Button("EMERGENCY STOP (SPACE)", ImVec2(-1.0f, 45.0f))) {
       linear = 0.0f;
       angular = 0.0f;
+      isLatched = true; // Force manual override on E-Stop
     }
     ImGui::PopStyleColor();
 
     ImGui::End();
 
-    geometry_msgs::Twist msg;
-    msg.linear.x = linear;
-    msg.angular.z = angular;
-    cmd_pub.publish(msg);
+    // --- Main Camera Window ---
+    ImGui::SetNextWindowPos(ImVec2(470, 30), ImGuiCond_FirstUseEver);
+    ImGui::SetNextWindowSize(ImVec2(380, 300), ImGuiCond_FirstUseEver);
+    ImGui::Begin("Camera");
+    main_cam.draw();
+    ImGui::End();
 
+    // --- Spectrometer Camera Window ---
+    ImGui::Begin("Spectrometer Camera");
+    spec_cam.draw();
+    ImGui::End();
+
+    // --- Spectrometer Resultant Graph Window (Rendered by Python Node) ---
+    ImGui::Begin("Spectrometer resultant graph");
+    spec_graph.draw();
+    ImGui::End();
+
+    // Publish /cmd_vel only when manual control is active
+    if (isLatched) {
+      geometry_msgs::Twist msg;
+      msg.linear.x = linear;
+      msg.angular.z = angular;
+      cmd_pub.publish(msg);
+    }
+
+    // Render ImGui & swap OpenGL buffers
     ImGui::Render();
     int display_w, display_h;
     glfwGetFramebufferSize(window, &display_w, &display_h);
     glViewport(0, 0, display_w, display_h);
-    glClearColor(0.10f, 0.12f, 0.15f, 1.0f);
+    glClearColor(0.1f, 0.1f, 0.12f, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT);
     ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
 
     glfwSwapBuffers(window);
-    ros::spinOnce();
   }
 
-  geometry_msgs::Twist stop_msg;
-  cmd_pub.publish(stop_msg);
+  // Clean up OpenGL textures, ImGui, and GLFW once at program exit
+  main_cam.cleanup();
+  spec_cam.cleanup();
+  spec_graph.cleanup();
 
   ImGui_ImplOpenGL3_Shutdown();
   ImGui_ImplGlfw_Shutdown();
   ImGui::DestroyContext();
+
   glfwDestroyWindow(window);
   glfwTerminate();
 
