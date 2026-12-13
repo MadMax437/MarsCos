@@ -9,6 +9,10 @@
 #include "../include/imgui/imgui_impl_opengl3.h"
 #include <GLFW/glfw3.h>
 
+#define STB_IMAGE_IMPLEMENTATION
+#include "../include/stb_image.h"
+#include <cstdlib>
+
 #include <string>
 
 // Helper struct to receive a ROS image topic and bind it to an OpenGL texture
@@ -78,6 +82,29 @@ struct CameraFeed {
   }
 };
 
+GLuint LoadBackgroundTexture(const std::string &filepath) {
+  int width, height, channels;
+  // Force 4 channels (RGBA) so alignment is always cleanly 4-byte aligned
+  unsigned char *data =
+      stbi_load(filepath.c_str(), &width, &height, &channels, 4);
+  if (!data) {
+    ROS_WARN("Could not load background image from: %s", filepath.c_str());
+    return 0;
+  }
+
+  GLuint tex_id = 0;
+  glGenTextures(1, &tex_id);
+  glBindTexture(GL_TEXTURE_2D, tex_id);
+  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+  glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, width, height, 0, GL_RGBA,
+               GL_UNSIGNED_BYTE, data);
+  glBindTexture(GL_TEXTURE_2D, 0);
+
+  stbi_image_free(data);
+  return tex_id;
+}
+
 int main(int argc, char **argv) {
   ros::init(argc, argv, "computer_node");
   ros::NodeHandle nh;
@@ -118,6 +145,10 @@ int main(int argc, char **argv) {
   CameraFeed spec_graph;
   spec_graph.init(it, "/spectrometer/graph");
 
+  std::string home_dir = std::getenv("HOME");
+  GLuint bg_texture = LoadBackgroundTexture(
+      home_dir + "/Projects/src/computer/mars_background.jpg");
+
   float maxSpeed = 0.8f;
   float mouseSens = 0.02f;
   bool mouseSteering = false;
@@ -134,6 +165,13 @@ int main(int argc, char **argv) {
     ImGui_ImplOpenGL3_NewFrame();
     ImGui_ImplGlfw_NewFrame();
     ImGui::NewFrame();
+    if (bg_texture != 0) {
+      ImGuiViewport *viewport = ImGui::GetMainViewport();
+      ImGui::GetBackgroundDrawList()->AddImage(
+          (ImTextureID)(intptr_t)bg_texture, viewport->Pos,
+          ImVec2(viewport->Pos.x + viewport->Size.x,
+                 viewport->Pos.y + viewport->Size.y));
+    }
 
     float linear = 0.0f;
     float angular = 0.0f;
@@ -247,18 +285,34 @@ int main(int argc, char **argv) {
     // --- Main Camera Window ---
     ImGui::SetNextWindowPos(ImVec2(470, 30), ImGuiCond_FirstUseEver);
     ImGui::SetNextWindowSize(ImVec2(380, 300), ImGuiCond_FirstUseEver);
-    ImGui::Begin("Camera");
-    main_cam.draw();
+    ImGui::Begin("Genral");
+
+    if (ImGui::BeginTabBar("tabs")) {
+      if (ImGui::BeginTabItem("Camera")) {
+        main_cam.draw();
+        ImGui::EndTabItem();
+      }
+    }
+    ImGui::EndTabBar();
     ImGui::End();
 
     // --- Spectrometer Camera Window ---
     ImGui::Begin("Spectrometer Camera");
-    spec_cam.draw();
-    ImGui::End();
 
-    // --- Spectrometer Resultant Graph Window (Rendered by Python Node) ---
-    ImGui::Begin("Spectrometer resultant graph");
-    spec_graph.draw();
+    if (ImGui::BeginTabBar("Tabs")) {
+      if (ImGui::BeginTabItem("Camera")) {
+        spec_cam.draw();
+        ImGui::EndTabItem();
+      }
+      if (ImGui::BeginTabItem("resultant graph")) {
+        spec_graph.draw();
+        ImGui::EndTabItem();
+      }
+      if (ImGui::BeginTabItem("recordings")) {
+        ImGui::EndTabItem();
+      }
+    }
+    ImGui::EndTabBar();
     ImGui::End();
 
     // Publish /cmd_vel only when manual control is active
@@ -285,6 +339,9 @@ int main(int argc, char **argv) {
   main_cam.cleanup();
   spec_cam.cleanup();
   spec_graph.cleanup();
+  if (bg_texture != 0) {
+    glDeleteTextures(1, &bg_texture);
+  }
 
   ImGui_ImplOpenGL3_Shutdown();
   ImGui_ImplGlfw_Shutdown();
