@@ -105,6 +105,67 @@ GLuint LoadBackgroundTexture(const std::string &filepath) {
   return tex_id;
 }
 
+void SetupImGuiStyle() {
+  ImGui::StyleColorsDark();
+  ImGuiStyle &style = ImGui::GetStyle();
+
+  style.WindowRounding = 8.0f;
+  style.ChildRounding = 6.0f;
+  style.FrameRounding = 5.0f;
+  style.PopupRounding = 6.0f;
+  style.ScrollbarRounding = 6.0f;
+  style.GrabRounding = 5.0f;
+  style.TabRounding = 5.0f;
+
+  style.WindowBorderSize = 1.5f;
+  style.FrameBorderSize = 1.0f;
+  style.PopupBorderSize = 1.0f;
+
+  style.WindowPadding = ImVec2(12.0f, 12.0f);
+  style.FramePadding = ImVec2(8.0f, 5.0f);
+  style.ItemSpacing = ImVec2(8.0f, 6.0f);
+
+  ImVec4 *colors = style.Colors;
+
+  const ImVec4 bgDark = ImVec4(0.06f, 0.08f, 0.11f, 0.72f);
+  const ImVec4 bgElement = ImVec4(0.10f, 0.13f, 0.18f, 0.80f);
+  const ImVec4 blueOutline = ImVec4(0.18f, 0.55f, 0.98f, 0.85f);
+  const ImVec4 blueDim = ImVec4(0.14f, 0.42f, 0.78f, 0.55f);
+  const ImVec4 blueHover = ImVec4(0.24f, 0.62f, 1.00f, 0.90f);
+  const ImVec4 blueActive = ImVec4(0.12f, 0.45f, 0.85f, 1.00f);
+
+  colors[ImGuiCol_Text] = ImVec4(0.92f, 0.95f, 0.99f, 1.00f);
+  colors[ImGuiCol_TextDisabled] = ImVec4(0.45f, 0.52f, 0.62f, 1.00f);
+  colors[ImGuiCol_WindowBg] = bgDark;
+  colors[ImGuiCol_ChildBg] = ImVec4(0.05f, 0.07f, 0.10f, 0.45f);
+  colors[ImGuiCol_PopupBg] = ImVec4(0.07f, 0.09f, 0.13f, 0.88f);
+  colors[ImGuiCol_Border] = blueOutline;
+  colors[ImGuiCol_BorderShadow] = ImVec4(0.00f, 0.00f, 0.00f, 0.00f);
+  colors[ImGuiCol_FrameBg] = bgElement;
+  colors[ImGuiCol_FrameBgHovered] = ImVec4(0.14f, 0.20f, 0.28f, 0.90f);
+  colors[ImGuiCol_FrameBgActive] = ImVec4(0.16f, 0.25f, 0.36f, 1.00f);
+  colors[ImGuiCol_TitleBg] = ImVec4(0.05f, 0.07f, 0.10f, 0.85f);
+  colors[ImGuiCol_TitleBgActive] = ImVec4(0.08f, 0.14f, 0.22f, 0.92f);
+  colors[ImGuiCol_TitleBgCollapsed] = ImVec4(0.05f, 0.07f, 0.10f, 0.60f);
+  colors[ImGuiCol_Button] = blueDim;
+  colors[ImGuiCol_ButtonHovered] = blueHover;
+  colors[ImGuiCol_ButtonActive] = blueActive;
+  colors[ImGuiCol_Header] = blueDim;
+  colors[ImGuiCol_HeaderHovered] = blueHover;
+  colors[ImGuiCol_HeaderActive] = blueActive;
+  colors[ImGuiCol_CheckMark] = blueHover;
+  colors[ImGuiCol_SliderGrab] = blueOutline;
+  colors[ImGuiCol_SliderGrabActive] = blueHover;
+  colors[ImGuiCol_Tab] = ImVec4(0.08f, 0.12f, 0.18f, 0.85f);
+  colors[ImGuiCol_TabHovered] = blueHover;
+  colors[ImGuiCol_TabSelected] = blueActive;
+  colors[ImGuiCol_Separator] = blueDim;
+  colors[ImGuiCol_SeparatorHovered] = blueHover;
+  colors[ImGuiCol_ResizeGrip] = blueDim;
+  colors[ImGuiCol_ResizeGripHovered] = blueHover;
+  colors[ImGuiCol_ResizeGripActive] = blueActive;
+}
+
 int main(int argc, char **argv) {
   ros::init(argc, argv, "computer_node");
   ros::NodeHandle nh;
@@ -131,7 +192,7 @@ int main(int argc, char **argv) {
 
   IMGUI_CHECKVERSION();
   ImGui::CreateContext();
-  ImGui::StyleColorsDark();
+  SetupImGuiStyle();
   ImGui_ImplGlfw_InitForOpenGL(window, true);
   ImGui_ImplOpenGL3_Init("#version 330");
 
