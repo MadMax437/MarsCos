@@ -99,7 +99,6 @@ int main(int argc, char **argv) {
     std::cout << "\nExecuting Step " << i + 1 << ": Turn " << step_angle
               << " deg, Move " << step_dist << " m\n";
 
-    // 1. Execute Turn
     if (step_angle != 0.0) {
       double angle_rad = std::abs(step_angle) * M_PI / 180.0;
       double turn_duration = angle_rad / ANGULAR_SPEED;
