@@ -15,6 +15,11 @@
 
 #include <string>
 
+#include "../include/imgui_terminal/terminal.h"
+#include <memory>
+#include <unistd.h>
+#include <vector>
+
 // Helper struct to receive a ROS image topic and bind it to an OpenGL texture
 struct CameraFeed {
   image_transport::Subscriber sub;
@@ -218,6 +223,10 @@ int main(int argc, char **argv) {
   bool isLatched = false;
   bool wasPressed = false;
 
+  Terminal latched_term;
+  bool latched_term_init = false;
+  char latched_label[32] = "navigation_init";
+
   while (!glfwWindowShouldClose(window) && ros::ok()) {
     glfwPollEvents();
     ros::spinOnce(); // Process incoming ROS image callbacks
@@ -237,8 +246,12 @@ int main(int argc, char **argv) {
     float linear = 0.0f;
     float angular = 0.0f;
 
-    bool CPressed = (glfwGetKey(window, GLFW_KEY_C) == GLFW_PRESS);
-    if (CPressed && !wasPressed) {
+    bool altDown = (glfwGetKey(window, GLFW_KEY_LEFT_ALT) == GLFW_PRESS) ||
+                   (glfwGetKey(window, GLFW_KEY_RIGHT_ALT) == GLFW_PRESS);
+    bool altCPressed =
+        altDown && (glfwGetKey(window, GLFW_KEY_C) == GLFW_PRESS);
+
+    if (altCPressed && !wasPressed) {
       isLatched = !isLatched;
 
       // Unlock cursor if leaving manual control while mouse steering is active
@@ -247,7 +260,7 @@ int main(int argc, char **argv) {
         glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_NORMAL);
       }
     }
-    wasPressed = CPressed;
+    wasPressed = altCPressed;
 
     if (isLatched) {
       bool mKeyDown = (glfwGetKey(window, GLFW_KEY_M) == GLFW_PRESS);
@@ -297,9 +310,30 @@ int main(int argc, char **argv) {
       if (angular < -1.0f)
         angular = -1.0f;
     } else {
-      // Draw Auto Nav window only when not in manual control
-      ImGui::Begin("Pre planned navigation");
+      // 1. Initialize the terminal once
+      if (!latched_term_init) {
+        std::string pkg_dir =
+            std::string(std::getenv("HOME")) + "/Projects/src/computer";
+        chdir(pkg_dir.c_str());
+        latched_term.init(80, 24, nullptr);
+        latched_term.init(80, 24, nullptr);
+        latched_term_init = true;
+      }
 
+      // 2. Combine your custom label with a fixed ImGui ID
+      char nav_title[64];
+      snprintf(nav_title, sizeof(nav_title),
+               "Pre planned navigation - %s###nav_term", latched_label);
+
+      // 3. Draw Auto Nav window with the embedded terminal inside
+      ImGui::SetNextWindowSize(ImVec2(700, 420), ImGuiCond_FirstUseEver);
+      if (ImGui::Begin(nav_title)) {
+        ImGui::SetNextItemWidth(160.0f);
+        ImGui::InputText("Rename##nav", latched_label, sizeof(latched_label));
+        ImGui::Separator();
+
+        latched_term.draw_canvas();
+      }
       ImGui::End();
     }
 
