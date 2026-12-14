@@ -1,5 +1,4 @@
 <launch>
-    <!-- Launches the OpenGL / Dear ImGui teleoperation GUI -->
     <node pkg="computer" type="computer_node" name="computer_node" output="screen" required="true" />
     <node pkg="computer" type="spec_analysis.py" name="spec_analysis" output="screen" />
 </launch>

@@ -4,15 +4,12 @@
 #include <ros/ros.h>
 
 int main(int argc, char **argv) {
-  // 1. Initialize the ROS node
   ros::init(argc, argv, "spec_node");
   ros::NodeHandle nh;
 
-  // 2. Set up the image_transport publisher
   image_transport::ImageTransport it(nh);
   image_transport::Publisher pub = it.advertise("spec/image_raw", 1);
 
-  // 3. Open the default camera (/dev/video0)
   cv::VideoCapture cap(0);
   if (!cap.isOpened()) {
     ROS_ERROR("Could not open video device.");
@@ -21,23 +18,20 @@ int main(int argc, char **argv) {
 
   cv::Mat frame;
   sensor_msgs::ImagePtr msg;
-  ros::Rate loop_rate(30); // Run at 30 Hz
+  ros::Rate loop_rate(30);
 
   ROS_INFO("Camera node started. Publishing to /spec/image_raw...");
 
   while (nh.ok()) {
-    // 4. Capture a frame from the camera
     cap >> frame;
 
     if (!frame.empty()) {
-      // 5. Convert OpenCV Mat to ROS Image message
       std_msgs::Header header;
       header.stamp = ros::Time::now();
       header.frame_id = "spec_link";
 
       msg = cv_bridge::CvImage(header, "bgr8", frame).toImageMsg();
 
-      // 6. Publish the message
       pub.publish(msg);
     } else {
       ROS_WARN("Captured empty frame.");
@@ -47,7 +41,6 @@ int main(int argc, char **argv) {
     loop_rate.sleep();
   }
 
-  // Release the camera when shutting down
   cap.release();
   return 0;
 }
